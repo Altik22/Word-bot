@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/i18nContext';
-import { analyzeText, fixText, analyzePlagiarism, protectCopyright, TextAnalysisResult, PlagiarismResult, CopyrightResult } from '../lib/gemini';
-import { Search, Sparkles, ShieldCheck, Copy, Check, FileCheck, AlertCircle, RefreshCcw, Info } from 'lucide-react';
+import { analyzeText, fixText, analyzePlagiarism, protectCopyright, TextAnalysisResult, PlagiarismResult, CopyrightResult, GeminiError } from '../lib/gemini';
+import { Search, Sparkles, ShieldCheck, Copy, Check, FileCheck, AlertCircle, RefreshCcw, Info, XCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 
@@ -21,12 +21,14 @@ export default function Home() {
   const [copyrightResult, setCopyrightResult] = useState<CopyrightResult | null>(null);
   const [correctedText, setCorrectedText] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'editor' | 'results'>('editor');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleProcessText = async () => {
     if (!text.trim()) return;
     setAnalyzing(true);
     setAnalysisResult(null);
     setCorrectedText(null);
+    setErrorMessage(null);
     
     try {
       const analysis = await analyzeText(text);
@@ -37,6 +39,10 @@ export default function Home() {
       setCorrectedText(fixed);
       setActiveTab('results');
     } catch (error) {
+      const message = error instanceof GeminiError
+        ? error.message
+        : 'An unexpected error occurred during text processing.';
+      setErrorMessage(message);
       console.error('Process error:', error);
     } finally {
       setAnalyzing(false);
@@ -56,10 +62,15 @@ export default function Home() {
   const handlePlagiarismCheck = async () => {
     if (!text.trim()) return;
     setPlagiarismChecking(true);
+    setErrorMessage(null);
     try {
       const result = await analyzePlagiarism(correctedText || text);
       setPlagiarismResult(result);
     } catch (error) {
+      const message = error instanceof GeminiError
+        ? error.message
+        : 'An unexpected error occurred during plagiarism check.';
+      setErrorMessage(message);
       console.error('Plagiarism check error:', error);
     } finally {
       setPlagiarismChecking(false);
@@ -69,10 +80,15 @@ export default function Home() {
   const handleCopyrightProtect = async () => {
     if (!text.trim()) return;
     setCopyrightChecking(true);
+    setErrorMessage(null);
     try {
       const result = await protectCopyright(correctedText || text);
       setCopyrightResult(result);
     } catch (error) {
+      const message = error instanceof GeminiError
+        ? error.message
+        : 'An unexpected error occurred during copyright analysis.';
+      setErrorMessage(message);
       console.error('Copyright check error:', error);
     } finally {
       setCopyrightChecking(false);
@@ -122,6 +138,25 @@ export default function Home() {
 
   return (
     <div className="space-y-8 pb-20 mt-4 sm:mt-8">
+      <AnimatePresence>
+        {errorMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex items-start gap-3 p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-500"
+          >
+            <XCircle size={20} className="shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-bold">{errorMessage}</p>
+            </div>
+            <button onClick={() => setErrorMessage(null)} className="shrink-0 p-1 hover:bg-red-500/10 rounded-lg">
+              <XCircle size={16} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-border pb-8">
         <div className="space-y-1">
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{t('home.title')}</h1>
