@@ -16,7 +16,6 @@ export default function Documents() {
 
     async function fetchDocuments() {
       try {
-        console.log('Fetching documents for user:', user.id);
         const { data, error } = await supabase
           .from('history')
           .select('*')
@@ -24,14 +23,11 @@ export default function Documents() {
           .order('created_at', { ascending: false });
 
         if (error) {
-          console.error('Supabase fetch error:', error);
           throw error;
         }
         
-        console.log('Documents fetched successfully:', data);
         setDocuments(data || []);
       } catch (error: any) {
-        console.error('Full fetch error object:', error);
       } finally {
         setLoading(false);
       }
