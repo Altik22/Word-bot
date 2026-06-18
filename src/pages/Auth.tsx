@@ -85,7 +85,7 @@ export default function AuthPage() {
               email: email.trim(),
               updated_at: new Date().toISOString(),
             });
-          if (profileErr) console.error('Profile creation error:', profileErr);
+          if (profileErr) console.error('Profile creation failed');
         }
       }
       

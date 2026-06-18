@@ -86,7 +86,6 @@ export default function Home() {
     }
     
     try {
-      console.log('Attempting to save document for user:', user.id);
       
       const documentData = {
         account_id: user.id,
@@ -102,20 +101,17 @@ export default function Home() {
         updated_at: new Date().toISOString()
       };
 
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('history')
         .insert([documentData])
         .select();
       
       if (error) {
-        console.error('Supabase insert error details:', error);
         throw error;
       }
 
-      console.log('Document saved successfully:', data);
       alert(t('auth.success'));
     } catch (error: any) {
-      console.error('Full save error object:', error);
       alert(`Ошибка при сохранении: ${error.message || 'Unknown error'}`);
     }
   };
