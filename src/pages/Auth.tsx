@@ -35,23 +35,30 @@ export default function AuthPage() {
 
     try {
       if (isLogin) {
-        // Login Logic: Search for the email associated with this username if email is not provided
+        // Login Logic: resolve email from username via profiles table
         let loginEmail = email.trim();
         
         if (!loginEmail && name.trim()) {
-          // If the user only provided a name, try to find their email in the profiles table
+          // Search profiles by full_name (case-insensitive) to find the associated email
           const { data, error: profileErr } = await supabase
             .from('profiles')
             .select('id, email')
-            .eq('full_name', name.trim())
-            .single();
+            .ilike('full_name', name.trim())
+            .limit(1)
+            .maybeSingle();
             
-          if (profileErr || !data) {
+          if (profileErr || !data || !data.email) {
             setError(t('auth.error'));
             setLoading(false);
             return;
           }
           loginEmail = data.email;
+        }
+
+        if (!loginEmail) {
+          setError(t('auth.error'));
+          setLoading(false);
+          return;
         }
 
         const { error: signInErr } = await supabase.auth.signInWithPassword({
@@ -74,9 +81,9 @@ export default function AuthPage() {
 
         if (signUpErr) throw signUpErr;
 
+        // The database trigger (handle_new_user) auto-creates the profile.
+        // Fallback: manually upsert in case the trigger hasn't been applied yet.
         if (signUpData.user) {
-          // Profile is usually created via trigger in Supabase, but we can manually upsert if needed
-          // Assuming a trigger is set up. If not, we could do it here.
           const { error: profileErr } = await supabase
             .from('profiles')
             .upsert({
