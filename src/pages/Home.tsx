@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/i18nContext';
-import { analyzeText, fixText, analyzePlagiarism, protectCopyright, TextAnalysisResult, PlagiarismResult, CopyrightResult } from '../lib/gemini';
+import { analyzeText, fixText, analyzePlagiarism, protectCopyright, TextAnalysisResult } from '../lib/gemini';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 import { Search, Sparkles, ShieldCheck, Copy, Check, FileCheck, AlertCircle, RefreshCcw, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { fadeScaleIn, fadeIn, fadeSlideIn } from '../lib/motion';
 import ReactMarkdown from 'react-markdown';
 
 export default function Home() {
@@ -13,14 +15,22 @@ export default function Home() {
   const [text, setText] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [fixing, setFixing] = useState(false);
-  const [plagiarismChecking, setPlagiarismChecking] = useState(false);
-  const [copyrightChecking, setCopyrightChecking] = useState(false);
   
   const [analysisResult, setAnalysisResult] = useState<TextAnalysisResult | null>(null);
-  const [plagiarismResult, setPlagiarismResult] = useState<PlagiarismResult | null>(null);
-  const [copyrightResult, setCopyrightResult] = useState<CopyrightResult | null>(null);
   const [correctedText, setCorrectedText] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'editor' | 'results'>('editor');
+
+  const plagiarismAction = useCallback(
+    () => analyzePlagiarism(correctedText || text),
+    [correctedText, text],
+  );
+  const copyrightAction = useCallback(
+    () => protectCopyright(correctedText || text),
+    [correctedText, text],
+  );
+
+  const plagiarism = useAsyncAction(plagiarismAction, 'Plagiarism check');
+  const copyright = useAsyncAction(copyrightAction, 'Copyright check');
 
   const handleProcessText = async () => {
     if (!text.trim()) return;
@@ -55,28 +65,12 @@ export default function Home() {
 
   const handlePlagiarismCheck = async () => {
     if (!text.trim()) return;
-    setPlagiarismChecking(true);
-    try {
-      const result = await analyzePlagiarism(correctedText || text);
-      setPlagiarismResult(result);
-    } catch (error) {
-      console.error('Plagiarism check error:', error);
-    } finally {
-      setPlagiarismChecking(false);
-    }
+    await plagiarism.run();
   };
 
   const handleCopyrightProtect = async () => {
     if (!text.trim()) return;
-    setCopyrightChecking(true);
-    try {
-      const result = await protectCopyright(correctedText || text);
-      setCopyrightResult(result);
-    } catch (error) {
-      console.error('Copyright check error:', error);
-    } finally {
-      setCopyrightChecking(false);
-    }
+    await copyright.run();
   };
 
   const saveDocument = async () => {
@@ -95,9 +89,9 @@ export default function Home() {
         analysis: {
           errors: analysisResult?.errors || [],
           correctedContent: correctedText || '',
-          plagiarismScore: plagiarismResult?.score || 0,
-          plagiarismDetails: plagiarismResult?.details || '',
-          copyrightInfo: copyrightResult?.suggestion || ''
+          plagiarismScore: plagiarism.result?.score || 0,
+          plagiarismDetails: plagiarism.result?.details || '',
+          copyrightInfo: copyright.result?.suggestion || ''
         },
         updated_at: new Date().toISOString()
       };
@@ -143,8 +137,8 @@ export default function Home() {
             onClick={() => {
               setText('');
               setAnalysisResult(null);
-              setPlagiarismResult(null);
-              setCopyrightResult(null);
+              plagiarism.reset();
+              copyright.reset();
               setCorrectedText(null);
               setActiveTab('editor');
             }}
@@ -182,9 +176,7 @@ export default function Home() {
                 {activeTab === 'editor' ? (
                   <motion.textarea
                     key="editor"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
+                    {...fadeIn}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder={t('home.placeholder')}
@@ -193,9 +185,7 @@ export default function Home() {
                 ) : (
                   <motion.div 
                     key="results"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
+                    {...fadeSlideIn}
                     className="relative h-full"
                   >
                     <div className="prose dark:prose-invert prose-neutral max-w-none prose-p:text-lg sm:prose-p:text-2xl prose-p:leading-[1.6] prose-p:font-medium mb-24">
@@ -262,31 +252,30 @@ export default function Home() {
             <div className="space-y-4">
               <ToolButton 
                 onClick={handlePlagiarismCheck}
-                loading={plagiarismChecking}
-                disabled={plagiarismChecking || !!plagiarismResult}
+                loading={plagiarism.loading}
+                disabled={plagiarism.loading || !!plagiarism.result}
                 icon={<Search size={20} />}
                 title={t('results.originality')}
                 description="Deep analysis"
-                badge={plagiarismResult ? `${plagiarismResult.score}%` : null}
-                badgeColor={plagiarismResult?.score && plagiarismResult.score > 20 ? 'red' : 'green'}
+                badge={plagiarism.result ? `${plagiarism.result.score}%` : null}
+                badgeColor={plagiarism.result?.score && plagiarism.result.score > 20 ? 'red' : 'green'}
               />
 
               <ToolButton 
                 onClick={handleCopyrightProtect}
-                loading={copyrightChecking}
-                disabled={copyrightChecking || !!copyrightResult}
+                loading={copyright.loading}
+                disabled={copyright.loading || !!copyright.result}
                 icon={<ShieldCheck size={20} />}
                 title={t('results.style')}
                 description="Author protection"
-                done={!!copyrightResult}
+                done={!!copyright.result}
               />
             </div>
           </div>
 
           {analysisResult && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
+              {...fadeScaleIn}
               className="bg-primary text-primary-foreground rounded-3xl p-8 shadow-2xl relative overflow-hidden"
             >
               <div className="relative z-10">
@@ -320,8 +309,7 @@ export default function Home() {
 
           {analysisResult && activeTab === 'editor' && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
+              {...fadeScaleIn}
               className="p-8 border border-border rounded-3xl bg-foreground/2 italic text-sm text-foreground/50 leading-relaxed font-medium"
             >
               <Info size={18} className="mb-3 opacity-30" />
@@ -329,22 +317,22 @@ export default function Home() {
             </motion.div>
           )}
 
-          {plagiarismResult && (
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-card border border-border rounded-3xl p-8 shadow-lg">
+          {plagiarism.result && (
+            <motion.div {...fadeScaleIn} className="bg-card border border-border rounded-3xl p-8 shadow-lg">
               <h4 className="font-black text-[10px] text-foreground/40 mb-4 flex items-center gap-2 uppercase tracking-[0.2em]">
                 {t('results.originality')}
               </h4>
-              <p className="text-xs font-bold leading-relaxed opacity-70">{plagiarismResult.details}</p>
+              <p className="text-xs font-bold leading-relaxed opacity-70">{plagiarism.result.details}</p>
             </motion.div>
           )}
 
-          {copyrightResult && (
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-card border border-border rounded-3xl p-8 shadow-lg">
+          {copyright.result && (
+            <motion.div {...fadeScaleIn} className="bg-card border border-border rounded-3xl p-8 shadow-lg">
               <h4 className="font-bold text-xs text-foreground/40 mb-4 uppercase tracking-widest flex items-center gap-2">
                 <ShieldCheck size={16} /> {t('results.style')}
               </h4>
               <ul className="space-y-4">
-                {copyrightResult.creativeModifications.map((mod, i) => (
+                {copyright.result.creativeModifications.map((mod, i) => (
                   <li key={i} className="text-xs font-bold text-foreground flex items-start gap-4">
                     <div className="w-6 h-6 rounded-full bg-foreground/5 flex items-center justify-center shrink-0 font-black text-[10px] border border-border">{i+1}</div>
                     <span className="pt-1 opacity-70">{mod}</span>

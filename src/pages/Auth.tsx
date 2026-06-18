@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, checkSupabaseConfig } from '../lib/supabase';
 import { Wand2, Loader2, Lock, ArrowRight, User, Mail, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { fadeScaleIn } from '../lib/motion';
 import { useI18n } from '../contexts/i18nContext';
+import { AuthFormField } from '../components/AuthFormField';
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -103,8 +105,7 @@ export default function AuthPage() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,#1a1a1a_0%,#000_100%)]" />
       
       <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
+        {...fadeScaleIn}
         className="max-w-[440px] w-full relative z-10"
       >
         <div className="bg-neutral-900/40 backdrop-blur-3xl rounded-[32px] shadow-2xl border border-white/10 p-8 md:p-10">
@@ -169,61 +170,42 @@ export default function AuthPage() {
 
           <form onSubmit={handleAuth} className="space-y-5">
             <div className="space-y-4">
-              <div>
-                <label className="block text-[10px] font-black text-neutral-500 uppercase tracking-widest mb-2 ml-4">
-                  {t('auth.name')}
-                </label>
-                <div className="relative group">
-                  <User className="absolute left-5 top-1/2 -translate-y-1/2 text-neutral-500 group-focus-within:text-primary transition-colors z-10" size={20} />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full pl-14 pr-6 py-4 bg-white/5 border border-white/5 group-focus-within:border-primary/50 group-focus-within:ring-4 group-focus-within:ring-primary/10 rounded-2xl focus:outline-none transition-all text-white font-bold"
-                    placeholder="Александр"
-                    required
-                  />
-                </div>
-              </div>
+              <AuthFormField
+                label={t('auth.name')}
+                icon={<User size={20} />}
+                type="text"
+                value={name}
+                onChange={setName}
+                placeholder="Александр"
+                required
+              />
 
               {!isLogin && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                 >
-                  <label className="block text-[10px] font-black text-neutral-500 uppercase tracking-widest mb-2 ml-4">
-                    {t('auth.email')}
-                  </label>
-                  <div className="relative group">
-                    <Mail className="absolute left-5 top-1/2 -translate-y-1/2 text-neutral-500 group-focus-within:text-primary transition-colors z-10" size={20} />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full pl-14 pr-6 py-4 bg-white/5 border border-white/5 group-focus-within:border-primary/50 group-focus-within:ring-4 group-focus-within:ring-primary/10 rounded-2xl focus:outline-none transition-all text-white font-bold"
-                      placeholder="alex@magic.com"
-                      required
-                    />
-                  </div>
+                  <AuthFormField
+                    label={t('auth.email')}
+                    icon={<Mail size={20} />}
+                    type="email"
+                    value={email}
+                    onChange={setEmail}
+                    placeholder="alex@magic.com"
+                    required
+                  />
                 </motion.div>
               )}
 
-              <div>
-                <label className="block text-[10px] font-black text-neutral-500 uppercase tracking-widest mb-2 ml-4">
-                  {t('auth.password')}
-                </label>
-                <div className="relative group">
-                  <Lock className="absolute left-5 top-1/2 -translate-y-1/2 text-neutral-500 group-focus-within:text-primary transition-colors z-10" size={20} />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-14 pr-6 py-4 bg-white/5 border border-white/5 group-focus-within:border-primary/50 group-focus-within:ring-4 group-focus-within:ring-primary/10 rounded-2xl focus:outline-none transition-all text-white font-bold"
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-              </div>
+              <AuthFormField
+                label={t('auth.password')}
+                icon={<Lock size={20} />}
+                type="password"
+                value={password}
+                onChange={setPassword}
+                placeholder="••••••••"
+                required
+              />
             </div>
 
             <button
