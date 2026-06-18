@@ -75,8 +75,6 @@ export default function AuthPage() {
         if (signUpErr) throw signUpErr;
 
         if (signUpData.user) {
-          // Profile is usually created via trigger in Supabase, but we can manually upsert if needed
-          // Assuming a trigger is set up. If not, we could do it here.
           const { error: profileErr } = await supabase
             .from('profiles')
             .upsert({
@@ -85,7 +83,9 @@ export default function AuthPage() {
               email: email.trim(),
               updated_at: new Date().toISOString(),
             });
-          if (profileErr) console.error('Profile creation error:', profileErr);
+          if (profileErr) {
+            throw new Error(`Registration succeeded but profile creation failed: ${profileErr.message}`);
+          }
         }
       }
       
