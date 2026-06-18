@@ -13,6 +13,14 @@ import Home from './pages/Home';
 import AuthPage from './pages/Auth';
 import Documents from './pages/Documents';
 
+function ProtectedLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <Layout>{children}</Layout>
+    </ProtectedRoute>
+  );
+}
+
 export default function App() {
   return (
     <Router>
@@ -21,26 +29,8 @@ export default function App() {
           <AuthProvider>
             <Routes>
               <Route path="/auth" element={<AuthPage />} />
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Home />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/documents"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Documents />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/" element={<ProtectedLayout><Home /></ProtectedLayout>} />
+              <Route path="/documents" element={<ProtectedLayout><Documents /></ProtectedLayout>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AuthProvider>
